@@ -1,0 +1,50 @@
+kubectl get nodes                                      # List all nodes
+kubectl get pods                                       # List all pods
+kubectl get pods -A                                    # List pods in all namespaces
+kubectl get pods -o wide                               # List pods with IP and node details
+kubectl get all                                        # List common Kubernetes resources
+kubectl get deploy                                     # List deployments
+kubectl get rs                                         # List ReplicaSets
+kubectl get svc                                        # List services
+kubectl get ns                                         # List namespaces
+kubectl get ingress                                    # List ingress resources
+kubectl get cm                                         # List ConfigMaps
+kubectl get secrets                                    # List secrets
+kubectl get pv                                         # List PersistentVolumes
+kubectl get pvc                                        # List PersistentVolumeClaims
+kubectl get ds                                         # List DaemonSets
+kubectl get sts                                        # List StatefulSets
+kubectl get jobs                                       # List jobs
+kubectl get cronjobs                                   # List CronJobs
+kubectl get events                                     # List cluster events
+kubectl describe pod nginx                             # Describe pod details
+kubectl describe node node01                           # Describe node details
+kubectl describe deployment nginx                      # Describe deployment details
+kubectl apply -f file.yaml                             # Create or update resources
+kubectl create -f file.yaml                            # Create resources
+kubectl delete -f file.yaml                            # Delete resources using YAML
+kubectl delete pod nginx                               # Delete a pod
+kubectl delete deployment nginx                        # Delete a deployment
+kubectl edit deployment nginx                          # Edit deployment configuration
+kubectl logs nginx                                     # View pod logs
+kubectl logs -f nginx                                  # View live pod logs
+kubectl logs nginx --previous                          # View previous container logs
+kubectl exec -it nginx -- /bin/sh                       # Access container shell
+kubectl run nginx --image=nginx                        # Create a pod
+kubectl create deployment nginx --image=nginx          # Create a deployment
+kubectl create namespace dev                           # Create a namespace
+kubectl scale deployment nginx --replicas=5             # Scale deployment
+kubectl set image deployment/nginx nginx=nginx:1.28    # Update container image
+kubectl rollout status deployment nginx                # Check rollout status
+kubectl rollout history deployment nginx               # Check rollout history
+kubectl rollout undo deployment nginx                  # Rollback deployment
+kubectl rollout undo deployment nginx --to-revision=2  # Rollback to specific revision
+kubectl rollout restart deployment nginx               # Restart deployment
+kubectl port-forward svc/nginx 8080:80                 # Forward service port
+kubectl expose deployment nginx --type=NodePort --port=80 # Create NodePort service
+kubectl top nodes                                      # Check node CPU and memory
+kubectl top pods                                       # Check pod CPU and memory
+kubectl cordon node01                                  # Disable scheduling on node
+kubectl drain node01 --ignore-daemonsets                # Safely evict eligible pods
+kubectl uncordon node01                                # Enable scheduling on node
+kubectl config get-contexts                            # List Kubernetes contexts
