@@ -1,0 +1,4 @@
+sed -i 's/Application Version: 1.0/Application Version: 2.0/' src/main/webapp/index.jsp
+mvn clean package
+docker build -t java-tomcat-app:v2 .
+minikube image load java-tomcat-app:v2

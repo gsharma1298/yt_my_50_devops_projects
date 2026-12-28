@@ -1,0 +1,249 @@
+Govind, let's build Project 15: Java + Maven + Tomcat + Docker + Kubernetes completely from scratch on your Ubuntu EC2 instance.
+
+We'll create a simple Java web application, build a WAR file using Maven, run it on Tomcat in Docker, and deploy it to Minikube. Then you'll be able to demonstrate replicas and rolling updates in your YouTube video.
+
+Step 1: Install Java and Maven
+sudo apt update && sudo apt install -y openjdk-17-jdk maven
+java -version
+mvn -version
+docker --version
+minikube status
+
+Step 2: Create the Java web application
+
+Run these commands:
+
+mkdir -p ~/java-tomcat-project/src/main/webapp/WEB-INF
+cd ~/java-tomcat-project
+
+
+Create pom.xml:
+
+cat > pom.xml <<'EOF'
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.govind</groupId>
+    <artifactId>java-tomcat-app</artifactId>
+    <version>1.0</version>
+    <packaging>war</packaging>
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>17</maven.compiler.release>
+    </properties>
+    <build>
+        <finalName>java-tomcat-app</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+EOF
+
+
+Create the web page:
+
+cat > src/main/webapp/index.jsp <<'EOF'
+<html>
+<head><title>Govind DevOps Project 15</title></head>
+<body>
+    <h1>Welcome to Govind's Java Tomcat Application!</h1>
+    <h2>Project 15: Maven + Docker + Kubernetes</h2>
+    <p>Application Version: 1.0</p>
+    <p>Successfully deployed using Apache Tomcat.</p>
+</body>
+</html>
+EOF
+
+
+Create web.xml:
+
+cat > src/main/webapp/WEB-INF/web.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         version="6.0">
+    <display-name>Govind Java Application</display-name>
+</web-app>
+EOF
+
+Step 3: Build the WAR file using Maven
+mvn clean package
+
+
+Verify:
+
+ls -lh target/*.war
+
+
+Expected file:
+
+target/java-tomcat-app.war
+
+Explanation: Maven packages your JSP application into a WAR file that Tomcat can deploy.
+
+Step 4: Create Dockerfile
+cat > Dockerfile <<'EOF'
+FROM tomcat:10.1-jdk17-temurin
+RUN rm -rf /usr/local/tomcat/webapps/*
+COPY target/java-tomcat-app.war /usr/local/tomcat/webapps/ROOT.war
+EXPOSE 8080
+CMD ["catalina.sh", "run"]
+EOF
+
+
+Build the Docker image:
+
+docker build -t java-tomcat-app:v1 .
+
+
+Run the container:
+
+docker run -d --name java-tomcat -p 8080:8080 java-tomcat-app:v1
+
+
+Verify:
+
+docker ps
+curl http://localhost:8080
+
+
+You should see your Java application page.
+
+Step 5: Deploy to Minikube
+
+Because we're using Minikube with Docker, load the image directly into Minikube:
+
+minikube image load java-tomcat-app:v1
+
+
+Create the Kubernetes Deployment:
+
+cat > deployment.yaml <<'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: java-tomcat
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: java-tomcat
+  template:
+    metadata:
+      labels:
+        app: java-tomcat
+    spec:
+      containers:
+      - name: tomcat
+        image: java-tomcat-app:v1
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+EOF
+
+
+Create the Service:
+
+cat > service.yaml <<'EOF'
+apiVersion: v1
+kind: Service
+metadata:
+  name: java-tomcat-service
+spec:
+  type: NodePort
+  selector:
+    app: java-tomcat
+  ports:
+  - port: 80
+    targetPort: 8080
+    nodePort: 30080
+EOF
+
+
+Apply both:
+
+kubectl apply -f deployment.yaml
+kubectl apply -f service.yaml
+kubectl rollout status deployment/java-tomcat
+kubectl get pods
+kubectl get svc
+
+
+If port 30080 is already allocated by your previous Nginx project, change it to an available NodePort or remove the nodePort line.
+
+Step 6: Access your application
+
+On EC2, use port forwarding:
+
+kubectl port-forward svc/java-tomcat-service 8081:80 --address=127.0.0.1
+
+
+In another terminal:
+
+curl http://localhost:8081
+
+
+For access from your laptop, use an SSH tunnel or carefully configure external access.
+
+Step 7: Scale the application
+kubectl scale deployment java-tomcat --replicas=5
+kubectl get pods -l app=java-tomcat
+
+
+Explain to your viewers that Kubernetes creates additional Pods to maintain the desired replica count.
+
+Step 8: Perform a rolling update
+
+Update the application version:
+
+sed -i 's/Application Version: 1.0/Application Version: 2.0/' src/main/webapp/index.jsp
+mvn clean package
+docker build -t java-tomcat-app:v2 .
+minikube image load java-tomcat-app:v2
+
+
+Update Kubernetes:
+
+kubectl set image deployment/java-tomcat tomcat=java-tomcat-app:v2
+kubectl rollout status deployment/java-tomcat
+kubectl rollout history deployment/java-tomcat
+
+
+Verify the new version:
+
+kubectl get pods
+curl http://localhost:8081
+
+
+If the earlier port-forward session has stopped, restart it before running curl.
+
+Step 9: Demonstrate rollback
+kubectl rollout undo deployment/java-tomcat
+kubectl rollout status deployment/java-tomcat
+
+
+Kubernetes will roll back to the previous Deployment revision.
+
+Step 10: EKS deployment
+
+For EKS, the Docker image must be accessible to your cluster through a registry such as Amazon ECR or Docker Hub. The local Minikube image cannot be used directly.
+
+You'll need to:
+
+Tag and push your image to ECR or Docker Hub.
+Change image: in deployment.yaml to the registry image URL.
+Change imagePullPolicy: Never to IfNotPresent.
+Apply the Deployment to your EKS cluster.
+
+Your project is ready for hands-on practice. Start with Steps 1–4 and verify that curl http://localhost:8080 displays the Java application before moving to Kubernetes.
