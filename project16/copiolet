@@ -1,0 +1,414 @@
+
+Skip to main content
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Govind
+Copilot Chat (Basic)
+
+
+
+Auto
+
+
+
+
+i want an php app like it asking for the mail and phone no.
+Govind, we can upgrade your existing PHP application to display a form that asks for:
+
+Email address
+Phone number
+Submit button
+When someone clicks Submit, the application will save their details in your existing MySQL database (appdb).
+
+We'll continue one step at a time.
+
+Step 1: Create a MySQL table
+First, connect to your MySQL Pod:
+
+
+
+kubectl exec -it deployment/mysql-deployment -- mysql -uappuser -p appdb
+Enter your MySQL password.
+
+Now create a table:
+
+
+
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(255) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+Verify the table:
+
+
+
+SHOW TABLES;
+DESCRIBE users;
+Expected result: You should see a table named users containing five columns: id, email, phone, and created_at (four columns).
+
+What happens next?
+After creating the table, we'll update your index.php to:
+
+Display an email and phone number form.
+Validate the entered details.
+Save the information to MySQL using prepared statements.
+Display a success message after submission.
+Complete Step 1 and type done. Then I'll provide the PHP application code.
+
+
+
+
+done
+Great, Govind! Now we'll update your PHP application to collect email addresses and phone numbers and save them in MySQL.
+
+Step 2: Update PHP Application
+1. Open your project directory:
+
+
+
+cd ~/php-mysql-app
+nano index.php
+2. Replace the existing code with:
+
+
+
+<?php
+$message = "";
+$success = false;
+ 
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $email = trim($_POST["email"] ?? "");
+    $phone = trim($_POST["phone"] ?? "");
+ 
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $message = "Please enter a valid email address.";
+    } elseif (!preg_match('/^[0-9]{10,15}$/', $phone)) {
+        $message = "Please enter a valid phone number (10-15 digits).";
+    } else {
+        try {
+            $conn = new PDO(
+                "mysql:host=" . getenv("DB_HOST") .
+                ";dbname=" . getenv("DB_NAME") . ";charset=utf8mb4",
+                getenv("DB_USER"),
+                getenv("DB_PASSWORD"),
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+            );
+ 
+            $stmt = $conn->prepare(
+                "INSERT INTO users (email, phone) VALUES (:email, :phone)"
+            );
+ 
+            $stmt->execute([
+                ":email" => $email,
+                ":phone" => $phone
+            ]);
+ 
+            $message = "Details saved successfully!";
+            $success = true;
+ 
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+            $message = "Unable to save details. Please try again.";
+        }
+    }
+}
+?>
+ 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>User Registration</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 350px;
+            max-width: 85%;
+        }
+        h2 { text-align: center; }
+        label { display: block; margin-top: 15px; }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>User Registration</h2>
+ 
+        <?php if ($message): ?>
+            <p class="<?= $success ? 'success' : 'error' ?>">
+                <?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?>
+            </p>
+        <?php endif; ?>
+ 
+        <form method="POST">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email"
+                   placeholder="Enter your email" required>
+ 
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" name="phone"
+                   placeholder="Enter your phone number"
+                   pattern="[0-9]{10,15}" required>
+ 
+            <button type="submit">Submit</button>
+        </form>
+    </div>
+</body>
+</html>
+Step 3: Rebuild Docker Image
+Since we've modified index.php, we must rebuild the Docker image.
+
+
+
+docker build -t php-mysql-app:v2 .
+Step 4: Load Image into Minikube
+
+
+minikube image load php-mysql-app:v2
+Step 5: Update Kubernetes Deployment
+
+
+kubectl set image deployment/php-deployment php=php-mysql-app:v2
+Check rollout:
+
+
+
+kubectl rollout status deployment/php-deployment
+kubectl get pods -l app=php
+Step 6: Access Application
+
+
+kubectl port-forward svc/php-service 8081:80 --address=0.0.0.0
+Open the application in your browser and submit an email address and phone number.
+
+If accessing through EC2, use http://YOUR_EC2_PUBLIC_IP:8081 and restrict the EC2 security-group rule to your IP.
+
+Step 7: Verify Data in MySQL
+Connect to MySQL:
+
+
+
+kubectl exec -it deployment/mysql-deployment -- mysql -uappuser -p appdb
+Run:
+
+
+
+SELECT * FROM users;
+You should see the submitted email and phone number stored in MySQL.
+
+Your task: Update the PHP application, deploy version v2, and test the form. Then share whether the data appears in MySQL.
+
+
+
+Sources
+
+getting host not found
+Govind, "Host not found" usually means the hostname cannot be resolved or accessed.
+
+Since you're running PHP and MySQL on Minikube, let's check it step by step.
+
+Step 1: Check Kubernetes Services
+Run:
+
+
+
+kubectl get svc
+Expected services:
+
+mysql-service on port 3306
+php-service on port 80:30080
+Step 2: Check Pods
+
+
+kubectl get pods -o wide
+Both PHP and MySQL Pods should be Running and ready.
+
+Step 3: Check MySQL hostname inside PHP Pod
+
+
+kubectl exec deployment/php-deployment -- printenv DB_HOST
+Expected output:
+
+
+
+mysql-service
+Step 4: Check DNS resolution
+
+
+kubectl exec deployment/php-deployment -- php -r 'echo gethostbyname("mysql-service"), PHP_EOL;'
+Expected output: A Kubernetes ClusterIP address, such as 10.96.120.50.
+
+If the output remains mysql-service, DNS resolution has failed.
+
+Step 5: If the error occurs in your browser
+On your Ubuntu EC2 instance, run:
+
+
+
+kubectl port-forward svc/php-service 8081:80 --address=0.0.0.0
+Keep the terminal open.
+
+Then access:
+
+http://YOUR_EC2_PUBLIC_IP:8081
+
+Important: Do not enter http://php-service:80 in your laptop browser. That Kubernetes Service name is normally resolvable only inside the cluster.
+
+Your task
+First, tell me where you're getting "Host not found":
+
+In your browser when opening the PHP application?
+On the PHP webpage after clicking Submit?
+In the Ubuntu terminal?
+Also share the output of:
+
+
+
+kubectl get svc
+kubectl exec deployment/php-deployment -- printenv DB_HOST
+Then we'll fix the exact issue.
+
+
+
+
+kubectl port-forward svc/php-service 8081:80 --address=0.0.0.0
+Run this command on your Ubuntu EC2 terminal:
+
+
+
+kubectl port-forward svc/php-service 8081:80 --address=0.0.0.0
+Expected output:
+
+
+
+Forwarding from 0.0.0.0:8081 -> 80
+Then open your browser:
+
+http://YOUR_EC2_PUBLIC_IP:8081
+
+Make sure:
+
+The command keeps running in the terminal.
+Your EC2 security group allows inbound TCP port 8081 from your public IP.
+You use the EC2 public IP, not the Minikube IP.
+Your PHP Pod is running.
+If you still get "Host not found", share the exact error message and the output of the port-forward command.
+
+
+
+
+Database changed
+mysql> show tables;
++-----------------+
+| Tables_in_appdb |
++-----------------+
+| users |
++-----------------+
+1 row in set (0.00 sec)
+
+mysql> select users;
+ERROR 1054 (42S22): Unknown column 'users' in 'field list'
+mysql> show * from users;
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '* from users' at line 1
+mysql>
+
+Your users table exists successfully in the appdb database.
+
+To view all stored email addresses and phone numbers, run:
+
+
+
+SELECT * FROM users;
+Explanation
+Command	Meaning
+SHOW TABLES;	Lists all tables
+SELECT * FROM users;	Displays all records in the users table
+DESCRIBE users;	Shows table structure
+SELECT email, phone FROM users;	Displays only email and phone numbers
+Why your commands failed
+SELECT users; ❌ MySQL treats users as a column name.
+SHOW * FROM users; ❌ Invalid SQL syntax.
+SELECT * FROM users; ✅ Correct syntax.
+Now run SELECT * FROM users; and check whether your PHP form successfully saved the data.
+
+
+
+
+Check whether my form data saved
+
+Show only email and phone columns
+
+Troubleshoot the PHP database connection
+
+
+
+
+
+"image.png" uploaded
+
+AI-generated content may be incorrect
+
